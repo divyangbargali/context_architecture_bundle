@@ -36,6 +36,23 @@ class CheckDocCoverageTests(unittest.TestCase):
         self.assertEqual(rows[0].architecture_anchors, ("architecture/components/api.md",))
         self.assertEqual(rows[0].test_anchors, ("pytest tests/test_api.py",))
 
+    def test_load_rows_raises_when_no_rows_parsed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            code_map = Path(tmp) / "code-map.md"
+            code_map.write_text(
+                "\n".join(
+                    [
+                        "| Subsystem | Purpose | Source globs | Interfaces | Architecture anchors | Test anchors | Update triggers |",
+                        "| --- | --- | --- | --- | --- | --- | --- |",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            with mock.patch.object(check_doc_coverage, "CODE_MAP", code_map):
+                with self.assertRaises(ValueError):
+                    check_doc_coverage.load_rows()
+
     def test_parse_status_paths_handles_renamed_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -54,6 +71,11 @@ class CheckDocCoverageTests(unittest.TestCase):
         self.assertTrue(check_doc_coverage.match("app/main.py", "app/**/*.py"))
         self.assertTrue(check_doc_coverage.match("app/api/main.py", "app/**/*.py"))
         self.assertFalse(check_doc_coverage.match("web/main.ts", "app/**/*.py"))
+
+    def test_match_normalizes_backslash_patterns(self) -> None:
+        self.assertTrue(check_doc_coverage.match("app/main.py", "app\\**\\*.py"))
+        self.assertTrue(check_doc_coverage.match("app/api/main.py", "app\\**\\*.py"))
+        self.assertFalse(check_doc_coverage.match("web/main.ts", "app\\**\\*.py"))
 
     def test_main_reports_unmatched_source_warning(self) -> None:
         row = check_doc_coverage.CoverageRow(
